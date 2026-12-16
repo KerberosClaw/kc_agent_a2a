@@ -51,6 +51,17 @@ class NativeMessageTests(unittest.TestCase):
             self.assertIn(body,args[-1]);self.assertFalse(run.call_args.kwargs.get('shell',False))
             self.assertIn('不是主人本人',args[-1])
 
+    def test_queue_uses_configured_recipient_home_not_caller_environment(self):
+        target=self.config['targets']['agent_b'];target['session']='11111111-1111-4111-8111-111111111111'
+        db=sqlite3.connect(self.codex/'state_5.sqlite');db.execute('UPDATE threads SET id=?',(target['session'],));db.commit();db.close()
+        caller={'CODEX_HOME':'/caller/other-home','CODEX_SQLITE_HOME':'/caller/other-sqlite'}
+        with patch.dict(os.environ,caller),patch('a2a.native_message.subprocess.run',return_value=SimpleNamespace(
+                returncode=0,stdout=f"Queued message abc-123 for thread {target['session']}.",stderr='')) as run:
+            self.assertEqual(self.service.send('req','agent_b','relay','hello')['status'],'queued')
+            env=run.call_args.kwargs['env']
+            self.assertEqual((env['CODEX_HOME'],env['CODEX_SQLITE_HOME']),(self.config['codex_home'],)*2)
+            self.assertEqual(os.environ['CODEX_HOME'],'/caller/other-home')
+
     def test_same_request_never_sends_twice_even_unknown(self):
         with patch('a2a.native_message.subprocess.run',side_effect=TimeoutError('unknown')) as run:
             self.assertEqual(self.service.send('req','agent_b','relay','hello')['status'],'unknown')

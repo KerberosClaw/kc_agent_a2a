@@ -171,9 +171,13 @@ class NativeMessages:
                 # The native app records this as user-role; the envelope makes the claim
                 # explicit but is not equivalent to Claude's native peer-origin evidence.
                 self.save(dict(record, status='unknown'))
+                # Queue into the same store that target() validated and inspect() reads,
+                # never into a CODEX_HOME the calling agent happens to inherit.
+                home = self.config['codex_home']
                 result = subprocess.run([self.config['codex'], 'queue', '--thread', target['session'],
                                          '--message', envelope(request,sender,text)],
-                                        text=True, capture_output=True, timeout=20)
+                                        text=True, capture_output=True, timeout=20,
+                                        env=dict(os.environ, CODEX_HOME=home, CODEX_SQLITE_HOME=home))
                 if result.returncode != 0:
                     record.update(status='unconfirmed', diagnostic=(result.stderr or result.stdout)[-1600:])
                 else:
