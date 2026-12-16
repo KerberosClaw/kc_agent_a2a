@@ -15,7 +15,8 @@ Runner 會探索各個獨立測試根目錄，回報數量、失敗及略過項�
 
 | 契約 | 證據 |
 | --- | --- |
-| 原生去重、未知結果、來源界線、移轉復原 | native message／migration／public setup 測試 |
+| 原生去重、未知結果、來源界線、入列資料目錄、移轉復原 | native message／migration／public setup 測試 |
+| 收據各狀態只宣稱自己的證據：入列、輸入回合、回覆分開，傳輸前停止不補送，重啟沿用收據 | Receipt semantics 測試 |
 | 每日時間窗口、停止、額度、備份失敗 | Nightly、trial、backup 測試 |
 | 重啟去重、未知送達、過期決定 | Party state／runtime／connector 測試 |
 | 授權、成員、歷史限制、token 儲存 | Native gate、membership、pilot、installation 測試 |

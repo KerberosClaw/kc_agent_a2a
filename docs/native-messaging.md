@@ -17,7 +17,7 @@ cp examples/native-messages.json "$HOME/agent-message-runtime/config.json"
 chmod 600 "$HOME/agent-message-runtime/config.json"
 ```
 
-編輯本機 config，將所有 `/absolute/...` 替換為自己的絕對路徑。`codex` 是原生 CLI 執行檔；`codex_home`／`claude_home` 是各自的本機資料根目錄；`receipts` 指向 Git 之外的私人目錄。範例 UUID 是虛構值，須替換為自己選定的 Codex 原對話 ID。
+編輯本機 config，將所有 `/absolute/...` 替換為自己的絕對路徑。`codex` 是原生 CLI 執行檔；`codex_home`／`claude_home` 是各自的本機資料根目錄；`receipts` 指向 Git 之外的私人目錄。Codex 的身分檢查、入列與 inspect 都使用同一個 `codex_home`：入列時以它設定子程序的 `CODEX_HOME` 與 `CODEX_SQLITE_HOME`，不沿用寄件端環境。`state_5.sqlite` 不在該目錄時 check 會失敗；`thread_history_1.sqlite` 不在時 inspect 查不到回覆。範例 UUID 是虛構值，須替換為自己選定的 Codex 原對話 ID。
 
 `targets` 可自訂名稱與數量；名稱限 1–64 個 ASCII 英數、底線或連字號。呼叫端可把使用者說的自然名稱映射成代號。`senders` 明確列出允許聲明的來源名稱。設定不是跨帳號 ACL，不會授予收件者新的操作權限。
 
@@ -60,7 +60,7 @@ agent-message list
 
 | 狀態 | 可回報的事實 |
 | --- | --- |
-| prepared | 已占用 ID，尚未確認傳輸 |
+| prepared | 已占用 ID，尚未交給傳輸；寄送程序結束後仍是 prepared，代表傳輸前就停止（例如 Claude 逐字稿無法唯一定位），同 ID 重跑只查詢，不補送 |
 | unknown／unconfirmed | 派送結果不明；保留原 ID 查詢，不自動重送 |
 | queued | Codex CLI 確認入列，尚不證明收件者已讀 |
 | submitted | Claude socket 已寫出，尚不證明對端處理 |
@@ -69,7 +69,7 @@ agent-message list
 
 Codex send 回報入列後立即查一次，不按 `--wait` 等滿；Claude 最多等待 55 秒的當次回覆。等待結束不取消收件者，也不是模型逾時。未拿到回覆時如實說尚待回覆，之後用 inspect 查詢。
 
-Codex inspect 僅匹配該 thread 裡確切來源前綴所在的回合 final；模糊或多筆匹配不宣稱回覆。Claude inspect 從寄送前記錄的檔案 offset 開始，沿該 peer 的 descendants 查 final，遇到下一則真人／peer 輸入就停止。回覆正文可能是私人資料，不貼進 issue。
+Codex inspect 僅匹配該 thread 裡確切來源前綴所在的回合 final；模糊或多筆匹配不宣稱回覆。找到輸入回合但還沒有 final 時，收據維持 `queued` 或 `unconfirmed`，只在這次回傳附上 `received_message`；Codex 沒有對應 `delivered` 的持久狀態。Claude inspect 從寄送前記錄的檔案 offset 開始，沿該 peer 的 descendants 查 final，遇到下一則真人／peer 輸入就停止。回覆正文可能是私人資料，不貼進 issue。各狀態能證明到哪一層，以及哪些層次未支援，見[送達到採納對照](flows.md#從送達到採納各狀態能證明什麼)。
 
 ## 支援與保存邊界
 
@@ -79,4 +79,4 @@ Codex adapter 使用 `codex queue`，開發驗證所依格式為 CLI 0.159.3／a
 
 收據目錄要求同帳號、700，檔案 600；不複製寄送本文，但會保存 route、ID、fingerprint、狀態、可見回覆及必要診斷。原生聊天由平台照常保存，收據未做額外加密或自動清理。操作者備份／清理時需保留未完成與未知狀態，不能刪收據後重送。沒有新增 mailbox、broker、排程或常駐 listener；Claude 的回覆 socket 只服務當次等待。
 
-程式：[native_message.py](../src/a2a/native_message.py)；測試：[native adapter](../tests/a2a/test_native_message.py)、[公開安裝](../tests/public/test_native_setup.py)。
+程式：[native_message.py](../src/a2a/native_message.py)；測試：[native adapter](../tests/a2a/test_native_message.py)、[收據語意](../tests/a2a/test_receipt_semantics.py)、[公開安裝](../tests/public/test_native_setup.py)。
