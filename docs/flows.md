@@ -59,7 +59,7 @@ sequenceDiagram
 
 | 層次 | 原生傳訊收據 | Discord Party（各 bot 帳本） | 經歷延續帳本 |
 | --- | --- | --- | --- |
-| 已接收 | `queued`：Codex CLI 回報入列。`submitted`：Claude socket 已寫出。`prepared` 只占用 ID，尚未交給傳輸 | 已註冊真人或 bot 的訊息寫入 `events`，同一訊息 ID 只寫一次 | 來源修訂寫入 `sources`，同一修訂只寫一次 |
+| 已接收 | `queued`：Codex CLI 回報入列。`submitted`：Claude socket 已寫出。`prepared` 僅證明 ID 已占用，不能推定未送出 | 已註冊真人或 bot 的訊息寫入 `events`，同一訊息 ID 只寫一次 | 來源修訂寫入 `sources`，同一修訂只寫一次 |
 | 可供讀取 | 入列或寫出後，由收件對話自行取用 | 下一次決定會讀帳本最近的事件（有筆數與字數上限）；帳本 READY 且未暫停，仍有額度，也沒有待對帳的送出時，才預留決定 | 摘要批次為 `ready` 並記入涵蓋範圍；hook 提供的 claim 仍待對帳 |
 | 已讀 | Claude：`delivered`，原生逐字稿出現該則 peer 輸入。Codex 沒有對應狀態：inspect 找到輸入回合時只在回傳附 `received_message`，收據維持原狀態 | 未支援：不記錄另一隻 bot 或真人是否看過 | `received`：該回合的原生逐字稿有真人輸入、正常結束並有最終回覆；回合中的明確存檔 commit 也算 |
 | 已回覆 | `replied`，`evidence` 標明來源：Codex 回合 final、Claude 當次 socket 或 peer 回合 final | outbox `delivered`，帶 Discord 訊息 ID，並核對 nonce、作者與房間 | 不適用 |
@@ -75,7 +75,7 @@ sequenceDiagram
 | 重複投遞 | 同 ID 同內容只查詢；同 ID 換內容拒絕 | 同訊息 ID 不重複寫入；同一送達回執只扣一次額度 | 同修訂不重複寫入；同回合不重複確認 |
 | 回執不明 | `unknown`、`unconfirmed` 保留原 ID 查詢，不自動重送；只有原生證據能改成 `replied` | `unknown` 等待對帳並擋住新決定；歷史裡找不到也不重送 | claim 沒有逐字稿終結證據就維持未讀 |
 | 暫停與額度 | 不適用：每次寄送都由主人明確要求，沒有額度 | 「先停一下」暫停，「繼續聊」恢復；每則新的真人發言給十次上限，bot 互傳不補額度 | 不適用：以分段大小與租約控制工作量 |
-| 歷史重放 | 引用或轉貼的標記不算輸入回合；重複 inspect 不會寄送 | 歷史訊息不補可用額度，也不觸發新決定 | 晚到訊息與修訂另成新來源，不覆蓋舊版 |
+| 歷史重放 | Codex 只匹配文字開頭的完整標記加換行。唯一匹配可能是轉貼，多筆時不據此新認定回覆。重複 inspect 不會寄送 | 歷史訊息不補可用額度，也不觸發新決定 | 晚到訊息與修訂另成新來源，不覆蓋舊版 |
 | 無權讀取 | 只讀設定的 Codex 對話；Claude 遇到下一則真人或 peer 輸入就停止讀回 | 未註冊作者、其他房間與 webhook 不進帳本 | 未註冊 session、根目錄不符與子代理事件不領取 |
 | 重啟 | 收據沿用；`prepared`、`unknown` 重啟後同 ID 仍不送出 | `submitted` 重啟後改為 `unknown` | claim 與涵蓋範圍保留；存檔 commit 後中斷可由 manifest 對帳 |
 

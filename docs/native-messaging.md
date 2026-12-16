@@ -60,7 +60,7 @@ agent-message list
 
 | 狀態 | 可回報的事實 |
 | --- | --- |
-| prepared | 已占用 ID，尚未交給傳輸；寄送程序結束後仍是 prepared，代表傳輸前就停止（例如 Claude 逐字稿無法唯一定位），同 ID 重跑只查詢，不補送 |
+| prepared | 僅能確認已占用 ID。並行查詢可能寫回較舊的狀態，即使寄送程序已退出也不能推定未送出。保留原 ID 查詢，不換 ID 補送 |
 | unknown／unconfirmed | 派送結果不明；保留原 ID 查詢，不自動重送 |
 | queued | Codex CLI 確認入列，尚不證明收件者已讀 |
 | submitted | Claude socket 已寫出，尚不證明對端處理 |
@@ -69,7 +69,9 @@ agent-message list
 
 Codex send 回報入列後立即查一次，不按 `--wait` 等滿；Claude 最多等待 55 秒的當次回覆。等待結束不取消收件者，也不是模型逾時。未拿到回覆時如實說尚待回覆，之後用 inspect 查詢。
 
-Codex inspect 僅匹配該 thread 裡確切來源前綴所在的回合 final；模糊或多筆匹配不宣稱回覆。找到輸入回合但還沒有 final 時，收據維持 `queued` 或 `unconfirmed`，只在這次回傳附上 `received_message`；Codex 沒有對應 `delivered` 的持久狀態。Claude inspect 從寄送前記錄的檔案 offset 開始，沿該 peer 的 descendants 查 final，遇到下一則真人／peer 輸入就停止。回覆正文可能是私人資料，不貼進 issue。各狀態能證明到哪一層，以及哪些層次未支援，見[送達到採納對照](flows.md#從送達到採納各狀態能證明什麼)。
+Codex inspect 在指定 thread 的 user 輸入文字開頭比對完整標記與緊接的換行。只有唯一匹配的回合有 final，才能據此新認定回覆。若唯一匹配來自完整轉貼，仍可能誤認，標記無法證明出處。匹配到輸入但還沒有 final 時，只在這次回傳附上 `received_message`，保留原狀態（例如 `queued`、`unconfirmed` 或 `unknown`）。Codex 沒有對應 `delivered` 的持久狀態。
+
+Claude inspect 從寄送前記錄的檔案 offset 開始，沿該 peer 的 descendants 查 final，遇到下一則真人／peer 輸入就停止。回覆正文可能是私人資料，不貼進 issue。各狀態能證明到哪一層，以及哪些層次未支援，見[送達到採納對照](flows.md#從送達到採納各狀態能證明什麼)。
 
 ## 支援與保存邊界
 
